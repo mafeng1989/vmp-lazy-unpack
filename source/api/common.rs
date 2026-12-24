@@ -1330,6 +1330,21 @@ pub fn interlocked_compare_exchange(uc: &mut Engine, _call: &Call, args: Argumen
     return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "comparand": comparand, "replacement": replacement })));
 }
 
+pub fn get_command_line_a(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let text = b"C:\\program.exe\0";
+    let address = heap_allocate(uc, text.len() as u64)?;
+    uc.mem_write(address, text)?;
+    return Reply::value(address, to_object(json!({ "command_line": "C:\\program.exe" })));
+}
+
+pub fn get_command_line_w(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let text: Vec<u16> = "C:\\program.exe".encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes: Vec<u8> = text.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let address = heap_allocate(uc, bytes.len() as u64)?;
+    uc.mem_write(address, &bytes)?;
+    return Reply::status(address);
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1408,6 +1423,8 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "interlockedexchange" => entry(interlocked_exchange, 2),
         "interlockedexchangeadd" => entry(interlocked_exchange_add, 2),
         "interlockedcompareexchange" => entry(interlocked_compare_exchange, 3),
+        "getcommandlinea" => entry(get_command_line_a, 0),
+        "getcommandlinew" => entry(get_command_line_w, 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
