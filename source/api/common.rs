@@ -1281,6 +1281,55 @@ pub fn fls_free(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply>
     return Reply::value(1, to_object(json!({ "index": index })));
 }
 
+fn write_interlocked_value(uc: &mut Engine, address: u64, value: u32) -> Result<()> {
+    if address != 0 {
+        write_u32_if_set(uc, address, u64::from(value))?;
+    }
+    return Ok(());
+}
+
+pub fn interlocked_increment(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    let value = read_u32(uc, address)?.wrapping_add(1);
+    write_interlocked_value(uc, address, value)?;
+    return Reply::value(u64::from(value), to_object(json!({ "address": hex(address), "value": value })));
+}
+
+pub fn interlocked_decrement(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    let value = read_u32(uc, address)?.wrapping_sub(1);
+    write_interlocked_value(uc, address, value)?;
+    return Reply::value(u64::from(value), to_object(json!({ "address": hex(address), "value": value })));
+}
+
+pub fn interlocked_exchange(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    let replacement = args.dword(1) as u32;
+    let previous = read_u32(uc, address)?;
+    write_interlocked_value(uc, address, replacement)?;
+    return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "value": replacement })));
+}
+
+pub fn interlocked_exchange_add(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    let delta = args.dword(1) as u32;
+    let previous = read_u32(uc, address)?;
+    let value = previous.wrapping_add(delta);
+    write_interlocked_value(uc, address, value)?;
+    return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "value": value })));
+}
+
+pub fn interlocked_compare_exchange(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    let replacement = args.dword(1) as u32;
+    let comparand = args.dword(2) as u32;
+    let previous = read_u32(uc, address)?;
+    if previous == comparand {
+        write_interlocked_value(uc, address, replacement)?;
+    }
+    return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "comparand": comparand, "replacement": replacement })));
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1354,6 +1403,11 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "flssetvalue" => entry(fls_set_value, 2),
         "flsgetvalue" => entry(fls_get_value, 1),
         "flsfree" => entry(fls_free, 1),
+        "interlockedincrement" => entry(interlocked_increment, 1),
+        "interlockeddecrement" => entry(interlocked_decrement, 1),
+        "interlockedexchange" => entry(interlocked_exchange, 2),
+        "interlockedexchangeadd" => entry(interlocked_exchange_add, 2),
+        "interlockedcompareexchange" => entry(interlocked_compare_exchange, 3),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
