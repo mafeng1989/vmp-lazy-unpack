@@ -1227,6 +1227,60 @@ pub fn set_last_error(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<
     return Reply::status(0);
 }
 
+pub fn tls_alloc(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let process = &mut uc.data_mut().process;
+    let index = process.next_tls_index;
+    process.next_tls_index += 1;
+    process.tls_slots.insert(index, 0);
+    return Reply::value(u64::from(index), to_object(json!({ "index": index })));
+}
+
+pub fn tls_set_value(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    let value = args.dword(1) as u32;
+    uc.data_mut().process.tls_slots.insert(index, value);
+    return Reply::value(1, to_object(json!({ "index": index, "value": value })));
+}
+
+pub fn tls_get_value(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    let value = uc.data().process.tls_slots.get(&index).copied().unwrap_or(0);
+    return Reply::value(u64::from(value), to_object(json!({ "index": index, "value": value })));
+}
+
+pub fn tls_free(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    uc.data_mut().process.tls_slots.remove(&index);
+    return Reply::value(1, to_object(json!({ "index": index })));
+}
+
+pub fn fls_alloc(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let process = &mut uc.data_mut().process;
+    let index = process.next_fls_index;
+    process.next_fls_index += 1;
+    process.fls_slots.insert(index, 0);
+    return Reply::value(u64::from(index), to_object(json!({ "index": index })));
+}
+
+pub fn fls_set_value(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    let value = args.dword(1) as u32;
+    uc.data_mut().process.fls_slots.insert(index, value);
+    return Reply::value(1, to_object(json!({ "index": index, "value": value })));
+}
+
+pub fn fls_get_value(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    let value = uc.data().process.fls_slots.get(&index).copied().unwrap_or(0);
+    return Reply::value(u64::from(value), to_object(json!({ "index": index, "value": value })));
+}
+
+pub fn fls_free(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let index = args.dword(0) as u32;
+    uc.data_mut().process.fls_slots.remove(&index);
+    return Reply::value(1, to_object(json!({ "index": index })));
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1292,6 +1346,14 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "queryperformancecounter" => entry(query_performance_counter, 1),
         "gettickcount" => entry(get_tick_count64, 0),
         "gettickcount64" => entry(get_tick_count64, 0),
+        "tlsalloc" => entry(tls_alloc, 0),
+        "tlssetvalue" => entry(tls_set_value, 2),
+        "tlsgetvalue" => entry(tls_get_value, 1),
+        "tlsfree" => entry(tls_free, 1),
+        "flsalloc" => entry(fls_alloc, 1),
+        "flssetvalue" => entry(fls_set_value, 2),
+        "flsgetvalue" => entry(fls_get_value, 1),
+        "flsfree" => entry(fls_free, 1),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),

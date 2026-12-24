@@ -124,6 +124,10 @@ pub struct Process {
     pub image_heap: (u64, u64),
     pub heap_allocations: HashMap<u64, u64>,
     pub local_allocations: HashSet<u64>,
+    pub tls_slots: HashMap<u32, u32>,
+    pub next_tls_index: u32,
+    pub fls_slots: HashMap<u32, u32>,
+    pub next_fls_index: u32,
 }
 
 impl Process {
@@ -146,6 +150,10 @@ impl Process {
             image_heap: (0, 0),
             heap_allocations: HashMap::new(),
             local_allocations: HashSet::new(),
+            tls_slots: HashMap::new(),
+            next_tls_index: 1,
+            fls_slots: HashMap::new(),
+            next_fls_index: 1,
         };
     }
 }
