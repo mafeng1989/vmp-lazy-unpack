@@ -1242,6 +1242,8 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "getmodulefilenamew" => entry(get_module_filename_w, 3),
         "getprocaddress" => entry(get_proc_address, 2),
         "getprocessheap" => entry(|_, call, _| Reply::status(call.arch.emu_heap_base), 0),
+        "heapcreate" => entry(|_, call, _| Reply::status(call.arch.emu_heap_base), 3),
+        "heapdestroy" => entry(return_success, 1),
         "localalloc" => entry(local_alloc, 2),
         "localfree" => entry(local_free, 1),
         "heapalloc" => entry(|uc, _, args| allocate(uc, args[2]), 3),
