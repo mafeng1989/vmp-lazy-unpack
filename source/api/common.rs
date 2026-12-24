@@ -1434,6 +1434,18 @@ pub fn get_console_mode(uc: &mut Engine, _call: &Call, args: Arguments) -> Resul
     return Reply::value(1, to_object(json!({ "mode": 7 })));
 }
 
+pub fn get_cp_info(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let code_page = args.dword(0);
+    let output = args[1];
+    if output != 0 {
+        let mut info = vec![0u8; 20];
+        info[0..4].copy_from_slice(&1u32.to_le_bytes());
+        info[4] = b'?';
+        uc.mem_write(output, &info)?;
+    }
+    return Reply::value(1, to_object(json!({ "code_page": code_page, "max_char_size": 1 })));
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1524,6 +1536,8 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "getconsolemode" => entry(get_console_mode, 2),
         "setconsolemode" => entry(return_success, 2),
         "sethandlecount" => entry(|_, _, args| Reply::status(args.dword(0)), 1),
+        "getcpinfo" => entry(get_cp_info, 2),
+        "isvalidcodepage" => entry(return_success, 1),
         "getconsolecp" | "getconsoleoutputcp" | "getacp" | "getoemcp" => entry(|_, _, _| Reply::status(936), 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
