@@ -142,7 +142,19 @@ pub fn handle_syscall(
         number &= 0xFFFF_FFFF;
         extra = to_object(json!({ "convention": convention, "argument_base": argument_base }));
     }
-    let syscall = uc.data().imports.syscall_catalog.get(&number).cloned();
+    let syscall = uc
+        .data()
+        .imports
+        .syscall_catalog
+        .get(&number)
+        .cloned()
+        .or_else(|| {
+            // VMProtect may set non-canonical high bits in EAX before int 2Eh;
+            // the WOW64 dispatcher only uses the low 16-bit service number.
+            (convention == Some("int2e"))
+                .then(|| uc.data().imports.syscall_catalog.get(&(number & 0xFFFF)).cloned())
+                .flatten()
+        });
     let names: &[String] = syscall.as_ref().map_or(&[], |syscall| &syscall.names);
     let flags = read_register(uc, Register::Eflags);
     let mut result = None;

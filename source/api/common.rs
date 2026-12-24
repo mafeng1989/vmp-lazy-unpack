@@ -353,6 +353,11 @@ fn process_information_blob(uc: &Engine, call: &Call, class: u64) -> Option<Vec<
         }
         12 if call.arch.bits == 32 => Some(vec![0; 4]),
         21 => Some(process.process_affinity_mask.to_le_bytes()[..ptr as usize].to_vec()),
+        // ProcessWow64Information: a 32-bit process running under WOW64 receives
+        // the address of its 32-bit PEB. VMProtect's loader queries this early.
+        26 if call.arch.bits == 32 && is_wow64(uc) => {
+            Some((call.arch.peb_base as u32).to_le_bytes().to_vec())
+        }
         7 | 30 => Some(vec![0; ptr as usize]),
         31 => Some(vec![1, 0, 0, 0]),
         _ => None,
@@ -1283,6 +1288,7 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "initializecriticalsectionandspincount" => entry(return_success, 2),
         "initializecriticalsectionex" => entry(return_success, 3),
         "queryperformancecounter" => entry(query_performance_counter, 1),
+        "gettickcount" => entry(get_tick_count64, 0),
         "gettickcount64" => entry(get_tick_count64, 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
