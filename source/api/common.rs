@@ -168,6 +168,27 @@ pub fn get_module_filename_w(uc: &mut Engine, _call: &Call, args: Arguments) -> 
     );
 }
 
+pub fn get_module_filename_a(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let module = args[0];
+    let buffer = args[1];
+    let capacity = args.dword(2);
+    if capacity == 0 {
+        return Reply::status(0);
+    }
+    let Some(path) = uc.data().process.module_paths.get(&module).cloned() else {
+        return set_error(uc, ERROR_MOD_NOT_FOUND, 0);
+    };
+    let mut encoded: Vec<u8> = path.chars().map(|character| if character.is_ascii() { character as u8 } else { b'?' }).collect();
+    let length = encoded.len() as u64;
+    encoded.truncate((capacity - 1) as usize);
+    encoded.push(0);
+    uc.mem_write(buffer, &encoded)?;
+    if length >= capacity {
+        uc.data_mut().process.last_error = ERROR_INSUFFICIENT_BUFFER;
+    }
+    return Reply::value(length.min(capacity), to_object(json!({ "module_path": path })));
+}
+
 pub fn get_proc_address(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
     let [module, name, ..] = *args;
     let (key, requested) = if name <= 0xFFFF {
@@ -1531,6 +1552,7 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "loadlibraryw" => entry(|uc, _, args| module_handle(uc, args[0], true, true), 1),
         "loadlibraryexw" => entry(|uc, _, args| module_handle(uc, args[0], true, true), 3),
         "getmodulefilenamew" => entry(get_module_filename_w, 3),
+        "getmodulefilenamea" => entry(get_module_filename_a, 3),
         "getprocaddress" => entry(get_proc_address, 2),
         "getprocessheap" => entry(|_, call, _| Reply::status(call.arch.emu_heap_base), 0),
         "heapcreate" => entry(|_, call, _| Reply::status(call.arch.emu_heap_base), 3),
