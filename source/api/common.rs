@@ -1406,6 +1406,16 @@ pub fn multi_byte_to_wide_char(uc: &mut Engine, call: &Call, args: Arguments) ->
     return Reply::value(converted.len() as u64, to_object(json!({ "required_length": converted.len() })));
 }
 
+pub fn get_startup_info(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let address = args[0];
+    if address != 0 {
+        let mut info = vec![0u8; 68];
+        info[0..4].copy_from_slice(&68u32.to_le_bytes());
+        uc.mem_write(address, &info)?;
+    }
+    return Reply::status(0);
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1490,6 +1500,7 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "getenvironmentstringsa" => entry(get_environment_strings_a, 0),
         "widechartomultibyte" => entry(wide_char_to_multi_byte, 8),
         "multibytetowidechar" => entry(multi_byte_to_wide_char, 6),
+        "getstartupinfoa" | "getstartupinfow" => entry(get_startup_info, 1),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
