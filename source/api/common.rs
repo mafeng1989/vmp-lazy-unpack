@@ -1358,6 +1358,7 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
         "getlasterror" => entry(|uc, _, _| Reply::status(uc.data().process.last_error), 0),
+        "encodepointer" | "decodepointer" => entry(|_, _, args| Reply::status(args[0]), 1),
         "isdebuggerpresent" => entry(return_zero, 0),
         "checkremotedebuggerpresent" => entry(check_remote_debugger_present, 2),
         _ => None,
