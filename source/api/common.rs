@@ -1416,6 +1416,24 @@ pub fn get_startup_info(uc: &mut Engine, _call: &Call, args: Arguments) -> Resul
     return Reply::status(0);
 }
 
+pub fn get_std_handle(_uc: &mut Engine, call: &Call, args: Arguments) -> Result<Reply> {
+    let value = args.dword(0) as u32 as i32 as i64 as u64 & call.arch.mask;
+    return Reply::value(value, to_object(json!({ "handle": hex(value) })));
+}
+
+pub fn get_file_type(_uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let handle = args.dword(0) as u32 as i32;
+    let file_type = if (-12..=-10).contains(&handle) { 2 } else { 0 };
+    return Reply::status(file_type);
+}
+
+pub fn get_console_mode(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    if args[1] != 0 {
+        uc.mem_write(args[1], &7u32.to_le_bytes())?;
+    }
+    return Reply::value(1, to_object(json!({ "mode": 7 })));
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1501,6 +1519,11 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "widechartomultibyte" => entry(wide_char_to_multi_byte, 8),
         "multibytetowidechar" => entry(multi_byte_to_wide_char, 6),
         "getstartupinfoa" | "getstartupinfow" => entry(get_startup_info, 1),
+        "getstdhandle" => entry(get_std_handle, 1),
+        "getfiletype" => entry(get_file_type, 1),
+        "getconsolemode" => entry(get_console_mode, 2),
+        "setconsolemode" => entry(return_success, 2),
+        "getconsolecp" | "getconsoleoutputcp" | "getacp" | "getoemcp" => entry(|_, _, _| Reply::status(936), 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
