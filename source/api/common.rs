@@ -1446,6 +1446,78 @@ pub fn get_cp_info(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Rep
     return Reply::value(1, to_object(json!({ "code_page": code_page, "max_char_size": 1 })));
 }
 
+pub fn get_string_type_w(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
+    let info_type = args.dword(0) as u32;
+    let source = args[1];
+    let count = args.dword(2) as u32 as i32;
+    let output = args[3];
+    let mut units = Vec::new();
+    if count < 0 {
+        let mut cursor = source;
+        loop {
+            let raw = uc.mem_read_as_vec(cursor, 2)?;
+            let unit = u16::from_le_bytes([raw[0], raw[1]]);
+            units.push(unit);
+            cursor += 2;
+            if unit == 0 { break; }
+        }
+    } else {
+        let raw = uc.mem_read_as_vec(source, count as usize * 2)?;
+        units = raw.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+    }
+    let mut result = Vec::with_capacity(units.len() * 2);
+    for unit in &units {
+        let mut flags: u16 = 0;
+        if info_type == 1 {
+            let ch = *unit;
+            if (0x41..=0x5a).contains(&ch) { flags |= 0x0001 | 0x0100 | 0x0200; if ch <= 0x46 { flags |= 0x0080; } }
+            else if (0x61..=0x7a).contains(&ch) { flags |= 0x0002 | 0x0100 | 0x0200; if ch <= 0x66 { flags |= 0x0080; } }
+            else if (0x30..=0x39).contains(&ch) { flags |= 0x0004 | 0x0080 | 0x0200; }
+            else if ch == 0x20 || ch == 0x09 { flags |= 0x0008 | 0x0040 | 0x0200; }
+            else if ch < 0x20 || ch == 0x7f { flags |= 0x0020; }
+            else if ch < 0x7f { flags |= 0x0010 | 0x0200; }
+            else if ch >= 0x80 { flags |= 0x0200; }
+        }
+        result.extend_from_slice(&flags.to_le_bytes());
+    }
+    if output != 0 { uc.mem_write(output, &result)?; }
+    return Reply::value(1, to_object(json!({ "characters": units.len() })));
+}
+
+pub fn lcmap_string_w(uc: &mut Engine, call: &Call, args: Arguments) -> Result<Reply> {
+    let flags = args.dword(1) as u32;
+    let source = args[2];
+    let count = args.dword(3) as u32 as i32;
+    let output = call.stack_slot(uc, 4)?;
+    let capacity = call.stack_slot(uc, 5)? as u32 as i32;
+    let mut units: Vec<u16> = if count < 0 {
+        let mut cursor = source;
+        let mut result = Vec::new();
+        loop {
+            let raw = uc.mem_read_as_vec(cursor, 2)?;
+            let unit = u16::from_le_bytes([raw[0], raw[1]]);
+            result.push(unit);
+            cursor += 2;
+            if unit == 0 { break; }
+        }
+        result
+    } else {
+        let raw = uc.mem_read_as_vec(source, count as usize * 2)?;
+        raw.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect()
+    };
+    if flags & 0x100 != 0 {
+        for unit in units.iter_mut() { if (0x41..=0x5a).contains(unit) { *unit += 0x20; } }
+    } else if flags & 0x200 != 0 {
+        for unit in units.iter_mut() { if (0x61..=0x7a).contains(unit) { *unit -= 0x20; } }
+    }
+    if capacity > 0 && output != 0 {
+        units.truncate(capacity as usize);
+        let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+        uc.mem_write(output, &bytes)?;
+    }
+    return Reply::value(units.len() as u64, to_object(json!({ "length": units.len(), "flags": flags })));
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1538,6 +1610,8 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "sethandlecount" => entry(|_, _, args| Reply::status(args.dword(0)), 1),
         "getcpinfo" => entry(get_cp_info, 2),
         "isvalidcodepage" => entry(return_success, 1),
+        "getstringtypew" => entry(get_string_type_w, 4),
+        "lcmapstringw" => entry(lcmap_string_w, 6),
         "getconsolecp" | "getconsoleoutputcp" | "getacp" | "getoemcp" => entry(|_, _, _| Reply::status(936), 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
