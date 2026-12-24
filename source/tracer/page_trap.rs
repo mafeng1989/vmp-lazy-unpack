@@ -1,8 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
-use x86rc_emu::{Access, InstructionHook, MemoryHook, Permission};
+use x86rc_emu::{Access, InstructionHook, MemoryHook, Permission, StopReason};
 
 use crate::error::Result;
 use crate::tracer::blocks::on_block;
@@ -103,15 +104,44 @@ fn set_timestamp(uc: &mut Engine, timestamp: &Cell<u64>, with_processor: bool) {
     fail(uc, written);
 }
 
-fn drive(uc: &mut Engine, entry: u64, trap: &RefCell<Option<Trap>>) -> Result<Option<String>> {
+fn drive(
+    uc: &mut Engine,
+    entry: u64,
+    trap: &RefCell<Option<Trap>>,
+    timeout: Option<Duration>,
+) -> Result<Option<String>> {
     let mut points = exit_points(uc);
     set_exits(uc, &points);
     protect(uc)?;
     let arch = uc.data().arch;
     let mut address = entry;
+    let deadline = timeout.map(|duration| Instant::now() + duration);
     while !uc.data().stopped() {
         *trap.borrow_mut() = None;
-        if let Err(failure) = uc.emu_start(address, None, None, None) {
+        let remaining = match deadline {
+            Some(deadline) => match deadline.checked_duration_since(Instant::now()) {
+                Some(remaining) if !remaining.is_zero() => Some(remaining),
+                _ => {
+                    let ip = uc.reg_read(arch.ip)?;
+                    return Ok(Some(format!(
+                        "emulation timeout after {} seconds at 0x{:x}",
+                        timeout.unwrap_or_default().as_secs(),
+                        ip
+                    )));
+                }
+            },
+            None => None,
+        };
+        let started = uc.emu_start(address, None, remaining, None);
+        if matches!(started.as_ref(), Ok(StopReason::Timeout)) {
+            let ip = uc.reg_read(arch.ip)?;
+            return Ok(Some(format!(
+                "emulation timeout after {} seconds at 0x{:x}",
+                timeout.unwrap_or_default().as_secs(),
+                ip
+            )));
+        }
+        if let Err(failure) = started {
             if !uc.data().stopped() {
                 let Some(captured) = trap.borrow_mut().take() else {
                     return Ok(Some(failure.to_string()));
@@ -162,6 +192,11 @@ pub fn run(uc: &mut Engine, entry: u64) -> Result<Option<String>> {
             Ok(true)
         }));
     }
-    let outcome = drive(uc, entry, &trap);
+    let timeout = std::env::var("VMP_EMU_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|seconds| *seconds != 0)
+        .map(Duration::from_secs);
+    let outcome = drive(uc, entry, &trap, timeout);
     finish(uc, handles, outcome)
 }
