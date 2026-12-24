@@ -1523,6 +1523,7 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "getfiletype" => entry(get_file_type, 1),
         "getconsolemode" => entry(get_console_mode, 2),
         "setconsolemode" => entry(return_success, 2),
+        "sethandlecount" => entry(|_, _, args| Reply::status(args.dword(0)), 1),
         "getconsolecp" | "getconsoleoutputcp" | "getacp" | "getoemcp" => entry(|_, _, _| Reply::status(936), 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
