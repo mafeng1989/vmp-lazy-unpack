@@ -1290,14 +1290,14 @@ fn write_interlocked_value(uc: &mut Engine, address: u64, value: u32) -> Result<
 
 pub fn interlocked_increment(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
     let address = args[0];
-    let value = read_u32(uc, address)?.wrapping_add(1);
+    let value = (read_u32(uc, address)? as u32).wrapping_add(1);
     write_interlocked_value(uc, address, value)?;
     return Reply::value(u64::from(value), to_object(json!({ "address": hex(address), "value": value })));
 }
 
 pub fn interlocked_decrement(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
     let address = args[0];
-    let value = read_u32(uc, address)?.wrapping_sub(1);
+    let value = (read_u32(uc, address)? as u32).wrapping_sub(1);
     write_interlocked_value(uc, address, value)?;
     return Reply::value(u64::from(value), to_object(json!({ "address": hex(address), "value": value })));
 }
@@ -1305,7 +1305,7 @@ pub fn interlocked_decrement(uc: &mut Engine, _call: &Call, args: Arguments) -> 
 pub fn interlocked_exchange(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
     let address = args[0];
     let replacement = args.dword(1) as u32;
-    let previous = read_u32(uc, address)?;
+    let previous = read_u32(uc, address)? as u32;
     write_interlocked_value(uc, address, replacement)?;
     return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "value": replacement })));
 }
@@ -1313,7 +1313,7 @@ pub fn interlocked_exchange(uc: &mut Engine, _call: &Call, args: Arguments) -> R
 pub fn interlocked_exchange_add(uc: &mut Engine, _call: &Call, args: Arguments) -> Result<Reply> {
     let address = args[0];
     let delta = args.dword(1) as u32;
-    let previous = read_u32(uc, address)?;
+    let previous = read_u32(uc, address)? as u32;
     let value = previous.wrapping_add(delta);
     write_interlocked_value(uc, address, value)?;
     return Reply::value(u64::from(previous), to_object(json!({ "address": hex(address), "previous": previous, "value": value })));
@@ -1323,7 +1323,7 @@ pub fn interlocked_compare_exchange(uc: &mut Engine, _call: &Call, args: Argumen
     let address = args[0];
     let replacement = args.dword(1) as u32;
     let comparand = args.dword(2) as u32;
-    let previous = read_u32(uc, address)?;
+    let previous = read_u32(uc, address)? as u32;
     if previous == comparand {
         write_interlocked_value(uc, address, replacement)?;
     }
