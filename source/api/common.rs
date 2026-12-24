@@ -1345,6 +1345,21 @@ pub fn get_command_line_w(uc: &mut Engine, _call: &Call, _: Arguments) -> Result
     return Reply::status(address);
 }
 
+pub fn get_environment_strings_w(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let text: Vec<u16> = "PATH=C:\\Windows\\System32\0\0".encode_utf16().collect();
+    let bytes: Vec<u8> = text.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let address = heap_allocate(uc, bytes.len() as u64)?;
+    uc.mem_write(address, &bytes)?;
+    return Reply::status(address);
+}
+
+pub fn get_environment_strings_a(uc: &mut Engine, _call: &Call, _: Arguments) -> Result<Reply> {
+    let text = b"PATH=C:\\Windows\\System32\0\0";
+    let address = heap_allocate(uc, text.len() as u64)?;
+    uc.mem_write(address, text)?;
+    return Reply::status(address);
+}
+
 pub fn handler(symbol: &str) -> Option<Handler> {
     return match symbol {
         "getversion" => entry(get_version, 0),
@@ -1425,6 +1440,8 @@ pub fn handler(symbol: &str) -> Option<Handler> {
         "interlockedcompareexchange" => entry(interlocked_compare_exchange, 3),
         "getcommandlinea" => entry(get_command_line_a, 0),
         "getcommandlinew" => entry(get_command_line_w, 0),
+        "getenvironmentstringsw" => entry(get_environment_strings_w, 0),
+        "getenvironmentstringsa" => entry(get_environment_strings_a, 0),
         "sleep" => entry(sleep, 1),
         "getsystemtimeasfiletime" => entry(get_system_time_as_file_time, 1),
         "setlasterror" => entry(set_last_error, 1),
